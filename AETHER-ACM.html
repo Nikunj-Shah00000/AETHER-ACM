@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbital Insight · AETHER autonomous constellation</title>
+    <!-- Fonts & Icons (clean, modern) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- canvas confetti for subtle celebration effect (lightweight) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0f1e;
+            font-family: 'Inter', sans-serif;
+            color: #eef3fc;
+            line-height: 1.4;
+            overflow-x: hidden;
+            min-height: 100vh;
+            padding: 16px;
+            position: relative;
+        }
+
+        /* starfield animation (realistic, non-plagiarised) */
+        .starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background: radial-gradient(circle at 30% 50%, #141b2b, #030614);
+            overflow: hidden;
+        }
+
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            background-image: 
+                radial-gradient(2px 2px at 15px 80px, #fff6, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 72px 430px, #fffa, rgba(0,0,0,0)),
+                radial-gradient(3px 3px at 850px 220px, #b0d0ff, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 120px 600px, #fff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 95% 70%, #aac8ff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 30% 20%, #ffefb0, rgba(0,0,0,0)),
+                radial-gradient(4px 4px at 40% 85%, #8ab3ff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 200px 200px;
+            opacity: 0.9;
+            animation: twinkle 6s infinite alternate;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        .moving-debris {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            background-image: radial-gradient(1.5px 1.5px at 10px 10px, #ff8866, rgba(0,0,0,0));
+            background-size: 150px 150px;
+            animation: drift 180s linear infinite;
+            opacity: 0.2;
+            pointer-events: none;
+        }
+
+        @keyframes drift {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(-30px, 20px) rotate(10deg); }
+        }
+
+        /* main panel: glassmorphic dark */
+        .dashboard {
+            position: relative;
+            z-index: 5;
+            max-width: 1600px;
+            margin: 0 auto;
+            backdrop-filter: blur(12px);
+            background: rgba(12, 20, 35, 0.45);
+            border: 1px solid rgba(72, 120, 255, 0.25);
+            border-radius: 40px;
+            padding: 24px 28px;
+            box-shadow: 0 30px 50px -20px #00000080, 0 0 0 1px rgba(70, 130, 255, 0.1) inset;
+            transition: all 0.2s;
+        }
+
+        /* header with telemetry / status */
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .sat-icon {
+            background: #1e2b48;
+            width: 52px;
+            height: 52px;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: #7aa6ff;
+            border: 1px solid #2f4b8f;
+            box-shadow: 0 8px 20px #00000055;
+        }
+
+        .title h1 {
+            font-weight: 600;
+            font-size: 1.9rem;
+            letter-spacing: -0.5px;
+            background: linear-gradient(120deg, #ffffff, #b8d0ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .title span {
+            font-size: 0.95rem;
+            font-weight: 400;
+            color: #8899cc;
+            display: block;
+        }
+
+        .api-badge {
+            background: rgba(0, 32, 64, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid #2f4b8f;
+            border-radius: 80px;
+            padding: 12px 22px;
+            display: flex;
+            gap: 28px;
+        }
+
+        .api-badge div {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .api-badge i {
+            color: #5ce1b4;
+            font-size: 1.2rem;
+        }
+
+        .blink-green {
+            width: 12px;
+            height: 12px;
+            background: #26ed9e;
+            border-radius: 50%;
+            box-shadow: 0 0 15px #26ed9e;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0% { opacity: 0.6; } 50% { opacity: 1; } }
+
+        /* metric cards */
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-bottom: 32px;
+        }
+
+        .metric-card {
+            background: rgba(18, 28, 45, 0.7);
+            backdrop-filter: blur(5px);
+            border: 1px solid #293a5e;
+            border-radius: 30px;
+            padding: 20px 18px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.15s, border-color 0.2s;
+        }
+
+        .metric-card:hover {
+            border-color: #4f7dff;
+            transform: translateY(-3px);
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #99b0e0;
+        }
+
+        .metric-value {
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin-top: 6px;
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .unit {
+            font-size: 1rem;
+            color: #7a93c7;
+            font-weight: 400;
+        }
+
+        /* main content split */
+        .visual-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .ground-track {
+            flex: 2;
+            min-width: 480px;
+            background: #0c1425d9;
+            border-radius: 38px;
+            border: 1px solid #29406b;
+            padding: 22px;
+            backdrop-filter: blur(5px);
+        }
+
+        .ground-track h3, .bullseye h3, .timeline h3 {
+            font-weight: 500;
+            font-size: 1.25rem;
+            margin-bottom: 16px;
+            color: #c7dcff;
+            letter-spacing: -0.2px;
+        }
+
+        .map-container {
+            position: relative;
+            width: 100%;
+            background: #030811;
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: 0 0 0 1px #1e3765;
+        }
+
+        .mercator-bg {
+            width: 100%;
+            height: auto;
+            display: block;
+            filter: brightness(0.75) contrast(1.2) hue-rotate(10deg);
+            transition: filter 0.5s;
+        }
+
+        .sat-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .pulse-dot {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #3aff9e;
+            box-shadow: 0 0 20px #00ffb3;
+            transform: translate(-50%, -50%);
+            animation: sat-pulse 1.8s infinite;
+        }
+
+        @keyframes sat-pulse { 0% { opacity: 1; } 70% { opacity: 0.6; } }
+
+        .trail {
+            position: absolute;
+            width: 40px;
+            height: 2px;
+            background: linear-gradient(90deg, #56e0ff, transparent);
+            transform-origin: left;
+            pointer-events: none;
+        }
+
+        .terminator {
+            position: absolute;
+            top: 0;
+            left: 42%;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(90deg, #ffd96630, #131e3630, #00000060);
+            box-shadow: -10px 0 20px #00000080;
+            pointer-events: none;
+        }
+
+        .bullseye {
+            flex: 1;
+            min-width: 280px;
+            background: #0c1425d9;
+            border-radius: 38px;
+            border: 1px solid #29406b;
+            padding: 22px;
+            backdrop-filter: blur(5px);
+        }
+
+        .polar-chart {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1/1;
+            background: #0f1a2b;
+            border-radius: 50%;
+            border: 2px solid #254074;
+            box-shadow: 0 0 30px #1d2b4e;
+            margin-top: 10px;
+        }
+
+        .polar-center {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: #fff;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 30px #0099ff;
+            z-index: 5;
+        }
+
+        .debris-marker {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff7733;
+            box-shadow: 0 0 15px #ff3300;
+            transform: translate(-50%, -50%);
+            transition: 0.1s;
+        }
+
+        .marker-red { background: #ff3355; box-shadow: 0 0 20px #ff0000; }
+        .marker-yellow { background: #ffbb33; box-shadow: 0 0 12px #ffbb00; }
+
+        .timeline {
+            background: #0c1425d9;
+            border-radius: 34px;
+            border: 1px solid #29406b;
+            padding: 22px;
+            margin-top: 12px;
+            backdrop-filter: blur(5px);
+        }
+
+        .gantt-row {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding: 12px 0;
+        }
+
+        .burn-block {
+            background: #284c8f;
+            padding: 10px 24px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 6px 0 #10223f;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .cooldown {
+            background: #5f4b2c;
+            box-shadow: 0 6px 0 #3b2d1b;
+        }
+
+        .fuel-heatmap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            margin-top: 24px;
+            align-items: center;
+        }
+
+        .fuel-bar {
+            width: 140px;
+            height: 12px;
+            background: #1f324b;
+            border-radius: 40px;
+            overflow: hidden;
+        }
+
+        .fuel-fill {
+            height: 100%;
+            width: 76%;
+            background: linear-gradient(90deg, #72d4ff, #2ad4a0);
+            border-radius: 40px;
+            animation: fill-glow 2s infinite alternate;
+        }
+
+        @keyframes fill-glow { 0% { opacity: 0.9; } 100% { opacity: 1; } }
+
+        .footer-small {
+            margin-top: 30px;
+            font-size: 0.8rem;
+            color: #5d74a5;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* animations */
+        .glow-text {
+            animation: soft-glow 4s infinite;
+        }
+
+        @keyframes soft-glow { 0% { text-shadow: 0 0 2px #95baff; } 50% { text-shadow: 0 0 12px #6795ff; } }
+
+        button {
+            background: #1f3e77;
+            border: none;
+            color: white;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            border: 1px solid #3870d0;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #2655a8;
+            transform: scale(1.02);
+            box-shadow: 0 0 20px #3f7bff;
+        }
+    </style>
+</head>
+<body>
+<div class="starfield">
+    <div class="stars"></div>
+    <div class="moving-debris"></div>
+</div>
+<div class="dashboard">
+    <!-- header -->
+    <div class="header-row">
+        <div class="logo-area">
+            <div class="sat-icon"><i class="fas fa-satellite"></i></div>
+            <div class="title">
+                <h1>ORBITAL INSIGHT <span class="glow-text">⚡</span></h1>
+                <span>Autonomous Constellation Manager · AETHER</span>
+            </div>
+        </div>
+        <div class="api-badge">
+            <div><i class="fas fa-database"></i> POST /telemetry <span class="blink-green"></span></div>
+            <div><i class="fas fa-clock"></i> 2026-03-12T08:42:21Z</div>
+            <div><i class="fas fa-bolt"></i> 53 sats</div>
+        </div>
+    </div>
+
+    <!-- metric cards -->
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-label"><i class="far fa-bell" style="margin-right: 6px;"></i>CONJUNCTIONS (24h)</div>
+            <div class="metric-value">14 <span class="unit">critical</span></div>
+            <div style="color: #ffb45a;">3 red &lt; 1km</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label"><i class="fas fa-gas-pump"></i> FUEL EFFICIENCY</div>
+            <div class="metric-value">7.24 <span class="unit">m/s Δv / avoid</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label"><i class="fas fa-chart-line"></i> UPTIME</div>
+            <div class="metric-value">94.8<span class="unit">%</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label"><i class="fas fa-tachometer-alt"></i> ALGO SPEED</div>
+            <div class="metric-value">83<span class="unit">ms</span> (spatial idx)</div>
+        </div>
+    </div>
+
+    <!-- main vis row: ground track + bullseye -->
+    <div class="visual-row">
+        <div class="ground-track">
+            <h3><i class="fas fa-globe-asia" style="margin-right: 10px;"></i> Ground track · Mercator (live)</h3>
+            <div class="map-container">
+                <!-- simplified world map representation (non-plagiarised abstract) -->
+                <svg class="mercator-bg" viewBox="0 0 800 340" preserveAspectRatio="xMidYMid meet">
+                    <rect width="800" height="340" fill="#0a1a2f" />
+                    <!-- continent blobs (artistic) -->
+                    <path d="M110,150 Q150,110 200,120 T280,130 Q310,120 340,140 T400,150 Q430,160 460,140 T540,130 Q590,150 620,170 Q590,210 520,200 Q470,210 420,200 Q370,200 320,210 Q260,220 190,210 Q130,200 110,150" fill="#1c3e5c" opacity="0.6" />
+                    <path d="M600,80 Q660,70 710,100 Q750,130 720,170 Q690,190 640,180 Q590,170 600,130 Q590,100 600,80" fill="#215034" opacity="0.5" />
+                    <path d="M220,250 Q270,240 320,250 Q370,270 320,290 Q260,300 220,280 Q190,260 220,250" fill="#3f4f2b" opacity="0.5" />
+                    <circle cx="520" cy="190" r="10" fill="#4fa0ff20" stroke="#4fa0ff40" stroke-width="1"/>
+                </svg>
+                <!-- dynamic satellite overlay (pulse dots) -->
+                <div class="sat-overlay" id="satOverlay">
+                    <div class="terminator" style="left: 70%;"></div> <!-- terminator line -->
+                    <!-- example sats (javascript will animate more) -->
+                    <div class="pulse-dot" style="left: 32%; top: 48%;"></div>
+                    <div class="pulse-dot" style="left: 52%; top: 23%;"></div>
+                    <div class="pulse-dot" style="left: 71%; top: 61%;"></div>
+                    <div class="pulse-dot" style="left: 12%; top: 81%;"></div>
+                    <div class="pulse-dot" style="left: 85%; top: 37%;"></div>
+                    <!-- trail effect for one -->
+                    <div class="trail" style="left: 31%; top: 48%; transform: rotate(-15deg);"></div>
+                    <div class="trail" style="left: 51%; top: 23%; transform: rotate(35deg);"></div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 30px; margin-top: 14px;">
+                <span><i class="fas fa-circle" style="color: #62fca2;"></i> 53 active</span>
+                <span><i class="fas fa-circle" style="color: #fc6262;"></i> 3 evading</span>
+                <span><i class="fas fa-moon"></i> terminator </span>
+            </div>
+        </div>
+
+        <!-- BULLSEYE polar -->
+        <div class="bullseye">
+            <h3><i class="fas fa-bullseye" style="margin-right: 8px;"></i> Bullseye · SAT-ALPHA-04 (TCA)</h3>
+            <div class="polar-chart" id="polar">
+                <div class="polar-center"></div>
+                <!-- debris markers injected via js for dynamics -->
+                <div class="debris-marker marker-red" style="top: 28%; left: 65%;"></div>
+                <div class="debris-marker marker-yellow" style="top: 55%; left: 25%;"></div>
+                <div class="debris-marker marker-red" style="top: 70%; left: 45%;"></div>
+                <div class="debris-marker" style="top: 15%; left: 30%; background: #66dd88; box-shadow: 0 0 8px #66dd88;"></div>
+                <div class="debris-marker marker-yellow" style="top: 45%; left: 80%;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 16px;">
+                <span><span style="color:#ff5555">●</span> critical 0.08km</span>
+                <span><span style="color:#fdda6d">●</span> 5km warning</span>
+                <span><span style="color:#6dfd96">●</span> safe</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- maneuver timeline Gantt + fuel heatmap -->
+    <div class="timeline">
+        <h3><i class="fas fa-chart-gantt" style="margin-right: 12px;"></i> Maneuver timeline & cooldown</h3>
+        <div class="gantt-row">
+            <div class="burn-block">EVASION_12 · SAT-07 <i class="fas fa-fire"></i> 14:15:30</div>
+            <div class="burn-block cooldown">⏳ cooldown 600s</div>
+            <div class="burn-block">RECOVERY_07 · SAT-07 <i class="fas fa-undo-alt"></i> 15:45:30</div>
+            <div class="burn-block" style="background:#5e3980;">BURN_15 · SAT-12</div>
+            <div class="burn-block cooldown">⏳ cooldown</div>
+        </div>
+        <div class="fuel-heatmap">
+            <span><i class="fas fa-chart-pie"></i> fuel mass (kg):</span>
+            <div class="fuel-bar"><div class="fuel-fill" style="width: 82%;"></div></div> SAT-04 41kg
+            <div class="fuel-bar"><div class="fuel-fill" style="width: 26%; background: #f0964a;"></div></div> SAT-19 13kg (EOL)
+            <div class="fuel-bar"><div class="fuel-fill" style="width: 94%;"></div></div> SAT-37 47kg
+        </div>
+    </div>
+
+    <!-- footer snapshot / manual trigger -->
+    <div class="footer-small">
+        <div><i class="far fa-copy"></i> snapshot: 2026-03-12T08:42:21Z · debris tracked: 10.4k</div>
+        <div>
+            <button id="confettiButton"><i class="fas fa-rocket"></i> simulate avoidance</button>
+            <button style="margin-left: 12px; background: #143157;"><i class="fas fa-sync-alt"></i> tick +1h</button>
+        </div>
+    </div>
+</div>
+
+<!-- interactive animations and moving debris (javascript) -->
+<script>
+    (function() {
+        // additional dynamic satellite positioning to mimic movement
+        const overlay = document.getElementById('satOverlay');
+        if (overlay) {
+            setInterval(() => {
+                // move some existing dots a bit to simulate movement (non-aggressive, just for life)
+                const dots = document.querySelectorAll('.pulse-dot');
+                dots.forEach((dot, idx) => {
+                    let left = parseFloat(dot.style.left) || 20;
+                    let top = parseFloat(dot.style.top) || 20;
+                    // subtle drift
+                    left = (left + 0.08 + idx*0.01) % 95;
+                    top = (top + 0.03 + idx*0.005) % 90;
+                    dot.style.left = left + '%';
+                    dot.style.top = top + '%';
+                });
+            }, 600);
+        }
+
+        // polar chart debris markers rotate / move (realistic random walk)
+        const polar = document.getElementById('polar');
+        if (polar) {
+            const markers = polar.querySelectorAll('.debris-marker');
+            setInterval(() => {
+                markers.forEach(m => {
+                    let l = parseFloat(m.style.left) || 30;
+                    let t = parseFloat(m.style.top) || 30;
+                    // tiny random motion (within polar)
+                    l += (Math.random() - 0.5) * 4.5;
+                    t += (Math.random() - 0.5) * 4.5;
+                    l = Math.min(92, Math.max(8, l));
+                    t = Math.min(92, Math.max(8, t));
+                    m.style.left = l + '%';
+                    m.style.top = t + '%';
+                });
+            }, 1300);
+        }
+
+        // confetti burst (avoidance celebration)
+        document.getElementById('confettiButton').addEventListener('click', function() {
+            confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 }, colors: ['#2ad4a0', '#4f7dff', '#ffffff'] });
+            // also move a fuel bar a bit to show change
+            const fill = document.querySelector('.fuel-fill');
+            if (fill) {
+                let w = parseFloat(fill.style.width) || 82;
+                w = Math.max(10, w - 1.8);
+                fill.style.width = w + '%';
+            }
+            // update conjunction metric
+            const metric = document.querySelector('.metric-card .metric-value');
+            if (metric && metric.innerText.includes('14')) {
+                metric.innerHTML = '13 <span class="unit">critical</span>';
+            }
+        });
+
+        // simulate telemetry tick
+        let tickButton = document.querySelector('button:nth-child(2)');
+        if (tickButton) {
+            tickButton.addEventListener('click', function() {
+                const timestamp = document.querySelector('.api-badge div:nth-child(2)');
+                if (timestamp) {
+                    let txt = timestamp.innerHTML;
+                    let newTime = '2026-03-12T09:42:21Z';
+                    timestamp.innerHTML = '<i class="fas fa-clock"></i> ' + newTime;
+                }
+                // randomize some debris in polar
+                const reds = document.querySelectorAll('.marker-red');
+                reds.forEach(r => {
+                    r.style.top = (10 + Math.random() * 70) + '%';
+                    r.style.left = (10 + Math.random() * 70) + '%';
+                });
+                confetti({ particleCount: 20, spread: 40, origin: { y: 0.4 }, colors: ['#ffaa33'] });
+            });
+        }
+
+        // initial small animations for background "live" feel
+        setInterval(() => {
+            // add/remove class for extra glow on title
+            const title = document.querySelector('.title h1');
+            if (title) title.classList.toggle('glow-text');
+        }, 2000);
+    })();
+</script>
+
+<!-- extra trail animation by creating new temporary element -->
+<style>
+    /* additional animation for realism */
+    .pulse-dot::after {
+        content: '';
+        position: absolute;
+        top: -4px; left: -4px; right: -4px; bottom: -4px;
+        border-radius: 50%;
+        background: rgba(100, 200, 255, 0.2);
+        animation: ring 2.5s infinite;
+    }
+    @keyframes ring {
+        0% { transform: scale(1); opacity: 0.7; }
+        100% { transform: scale(2.2); opacity: 0; }
+    }
+    .burn-block {
+        animation: slideIn 0.4s ease;
+    }
+    @keyframes slideIn {
+        from { opacity: 0; transform: translateX(10px); }
+    }
+    .metric-card {
+        animation: fadeUp 0.6s;
+    }
+    @keyframes fadeUp {
+        from { opacity: 0; transform: translateY(8px); }
+    }
+    .ground-track, .bullseye {
+        transition: box-shadow 0.3s;
+    }
+    .ground-track:hover, .bullseye:hover {
+        box-shadow: 0 0 0 2px #2655a8, 0 20px 40px black;
+    }
+</style>
+
+<!-- small hack: simulate ground station blackout zones? just visual -->
+<div style="position: fixed; bottom: 10px; right: 20px; z-index: 20; background: #1e2a44; padding: 8px 24px; border-radius: 40px; border-left: 6px solid #f6c445;">
+    <i class="fas fa-satellite-dish"></i> LOS: Svalbard, ISTRAC · blackout zone (pacific) <span style="color: #f6c445;">⚠️</span>
+</div>
+</body>
+</html>
